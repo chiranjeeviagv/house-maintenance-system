@@ -12,6 +12,15 @@ router.post('/', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// DELETE a task
+router.delete('/:id', async (req, res) => {
+  try {
+    await Task.findByIdAndDelete(req.params.id);
+    res.json({ message: 'Task deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // GET all tasks
 router.get('/', async (req, res) => {
