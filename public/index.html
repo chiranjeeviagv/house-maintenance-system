@@ -11,15 +11,23 @@
         .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
         .form-group { margin-bottom: 15px; }
         label { display: block; margin-bottom: 5px; font-weight: bold; }
-        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
         button { background: #27ae60; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
         button:hover { background: #219653; }
+        .filter-bar { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+        .filter-bar select { width: auto; flex: 1; min-width: 150px; }
         .task-list { display: grid; gap: 15px; }
-        .task-item { background: #fff; border-left: 5px solid #3498db; padding: 15px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .task-item { background: #fff; border-left: 5px solid #3498db; padding: 15px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.04); }
         .task-item.High { border-left-color: #e74c3c; }
         .task-item.Low { border-left-color: #f1c40f; }
-        .status-badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; background: #e0e0e0; }
+        .actions { display: flex; align-items: center; gap: 8px; }
+        .status-badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; background: #e0e0e0; }
         .status-Done { background: #2ecc71; color: white; }
+        .btn-sm { padding: 5px 10px; font-size: 12px; }
+        .btn-done { background: #34495e; }
+        .btn-done:hover { background: #2c3e50; }
+        .btn-delete { background: #e74c3c; }
+        .btn-delete:hover { background: #c0392b; }
     </style>
 </head>
 <body>
@@ -54,19 +62,61 @@
 
         <div class="card">
             <h2>Active Maintenance Log</h2>
+            <div class="filter-bar">
+                <select id="filterStatus" onchange="renderTasks()">
+                    <option value="ALL">All Statuses</option>
+                    <option value="To Do">To Do</option>
+                    <option value="Done">Done</option>
+                </select>
+                <select id="filterPriority" onchange="renderTasks()">
+                    <option value="ALL">All Priorities</option>
+                    <option value="High">High Priority</option>
+                    <option value="Medium">Medium Priority</option>
+                    <option value="Low">Low Priority</option>
+                </select>
+            </div>
             <div id="taskList" class="task-list">Loading issues...</div>
         </div>
     </div>
 
     <script>
         const API_URL = window.location.hostname === 'localhost' ? 'http://localhost:5000/api/tasks' : '/api/tasks';
+        let allTasks = [];
 
         async function fetchTasks() {
-            const res = await fetch(API_URL);
-            const tasks = await res.json();
             const list = document.getElementById('taskList');
-            list.innerHTML = tasks.length === 0 ? '<p>No current home maintenance requests recorded!</p>' : '';
-            tasks.forEach(task => {
+            try {
+                const res = await fetch(API_URL);
+                const data = await res.json();
+                if (!res.ok || !Array.isArray(data)) {
+                    list.innerHTML = `<p style="color:#e74c3c;">Error: ${data.error || 'Could not load tasks'}</p>`;
+                    return;
+                }
+                allTasks = data;
+                renderTasks();
+            } catch (err) {
+                list.innerHTML = `<p style="color:#e74c3c;">Network error loading tasks.</p>`;
+            }
+        }
+
+        function renderTasks() {
+            const list = document.getElementById('taskList');
+            const statusFilter = document.getElementById('filterStatus').value;
+            const priorityFilter = document.getElementById('filterPriority').value;
+
+            const filtered = allTasks.filter(task => {
+                const matchStatus = statusFilter === 'ALL' || task.status === statusFilter;
+                const matchPriority = priorityFilter === 'ALL' || task.priority === priorityFilter;
+                return matchStatus && matchPriority;
+            });
+
+            if (filtered.length === 0) {
+                list.innerHTML = '<p>No matching maintenance requests found.</p>';
+                return;
+            }
+
+            list.innerHTML = '';
+            filtered.forEach(task => {
                 const item = document.createElement('div');
                 item.className = `task-item ${task.priority}`;
                 item.innerHTML = `
@@ -74,9 +124,10 @@
                         <strong>${task.title}</strong> <small style="color:#7f8c8d;">(${task.room})</small>
                         <br><span style="font-size:12px;color:#95a5a6;">Priority: ${task.priority}</span>
                     </div>
-                    <div>
+                    <div class="actions">
                         <span class="status-badge status-${task.status}">${task.status}</span>
-                        ${task.status !== 'Done' ? `<button onclick="completeTask('${task._id}')" style="padding:4px 8px;font-size:12px;margin-left:10px;background:#34495e;">Mark Done</button>` : ''}
+                        ${task.status !== 'Done' ? `<button class="btn-sm btn-done" onclick="completeTask('${task._id}')">Mark Done</button>` : ''}
+                        <button class="btn-sm btn-delete" onclick="deleteTask('${task._id}')">Delete</button>
                     </div>
                 `;
                 list.appendChild(item);
@@ -105,6 +156,12 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status: 'Done' })
             });
+            fetchTasks();
+        }
+
+        async function deleteTask(id) {
+            if (!confirm('Delete this maintenance task?')) return;
+            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
             fetchTasks();
         }
 
