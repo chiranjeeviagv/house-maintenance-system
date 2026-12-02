@@ -14,7 +14,6 @@ app.use(express.json());
 mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log('🚀 Successfully connected to MongoDB Atlas!'))
   .catch(err => console.error('❌ Database connection error:', err));
-
 // Simple Password Protection
 app.use((req, res, next) => {
   const adminPass = process.env.ADMIN_PASSWORD;
